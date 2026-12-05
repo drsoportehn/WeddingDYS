@@ -1,10 +1,11 @@
-# Evita que el proyecto gratuito de Supabase se pause por inactividad (7 días).
+# Evita que el proyecto gratuito de Supabase se pause por inactividad.
 # Requiere los secretos SUPABASE_URL y SUPABASE_ANON_KEY en
 # Settings > Secrets and variables > Actions.
+# Corre todos los días (GitHub suele retrasar los horarios programados varias horas).
 name: Mantener Supabase activo
 on:
   schedule:
-    - cron: "0 15 * * 1,4"   # lunes y jueves, 9:00 a. m. Honduras
+    - cron: "17 14 * * *"    # todos los días, ~8:17 a. m. Honduras
   workflow_dispatch:
 jobs:
   ping:
@@ -12,7 +13,11 @@ jobs:
     steps:
       - name: Consultar la base de datos
         run: |
-          curl -sf "${{ secrets.SUPABASE_URL }}/rest/v1/settings?select=id" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" > /dev/null
+          set -e
+          H1="apikey: ${{ secrets.SUPABASE_ANON_KEY }}"
+          H2="Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}"
+          # Lectura de una tabla y una llamada a función: dos tipos de actividad real en Postgres
+          curl -sf --retry 3 --retry-delay 20 "${{ secrets.SUPABASE_URL }}/rest/v1/settings?select=id,updated_at" -H "$H1" -H "$H2" > /dev/null
+          curl -sf --retry 3 --retry-delay 20 -X POST "${{ secrets.SUPABASE_URL }}/rest/v1/rpc/get_invitation" \
+            -H "$H1" -H "$H2" -H "Content-Type: application/json" -d '{"p_code":"KEEPALIVE"}' > /dev/null
           echo "Supabase respondió correctamente"
